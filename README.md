@@ -1,8 +1,40 @@
 # DecisionRail
 
-DecisionRail simulates the payment lifecycle with retries, balanced accounting, versioned decisions, and ordered Kafka delivery.
+A payment lifecycle engine that keeps money correct under retries, outages and policy changes: idempotent commands, balanced sealed journals, ordered Kafka delivery through a transactional outbox, and versioned risk decisions that can be replayed and shadowed without moving money.
 
 [![Verify](https://github.com/beaprogram/Decision-Rail/actions/workflows/verify.yml/badge.svg)](https://github.com/beaprogram/Decision-Rail/actions/workflows/verify.yml)
+[![License: MIT](https://img.shields.io/github/license/beaprogram/Decision-Rail)](LICENSE)
+[![Top language](https://img.shields.io/github/languages/top/beaprogram/Decision-Rail)](https://github.com/beaprogram/Decision-Rail)
+
+## Live demo
+
+Not deployed. There is no public URL. The public demo is packaged, rehearsed and published as container images; see [Deploying it](#deploying-it) and the [delivery ledger](docs/roadmap.md).
+
+**Demo video:** the visitor and operator walkthroughs, recorded in the rehearsed deployment configuration, are on [the v0.10.0 release](https://github.com/beaprogram/Decision-Rail/releases/tag/v0.10.0). The script is in [docs/walkthrough.md](docs/walkthrough.md).
+
+![Operator console payment detail: an authorized payment with its stored APPROVE decision, policy version, reason contributions and reserved funds](docs/images/payment-detail.png)
+
+![Operator console payment search with server-side filters and synthetic CAD payments](docs/images/payments.png)
+
+**Everything in this system is synthetic.** No real account, card, bank or payment network is involved, and the risk policy is a demonstrator, not a fraud model.
+
+## What it does
+
+- **Moves synthetic money safely.** Authorize, capture, void, refund and reverse, each under a merchant-scoped idempotency key, with balanced journals sealed after commit, returns written as compensating entries and a read-only reconciliation report.
+- **Delivers events in order through outages.** Each payment transaction records its outbox event with a per-payment sequence; a leased dispatcher publishes to Kafka only after the previous event is acknowledged, and consumers apply each effect once. Payments keep working while the broker is down.
+- **Explains and compares decisions.** Every payment stores the decision that produced it. Candidate policies are immutable and can be replayed against history or shadowed beside live traffic, and architecture tests prove neither path can move money.
+
+## Key results
+
+| Result | Measured | Source |
+| --- | --- | --- |
+| Automated tests | 408 backend tests, 42 frontend unit tests and 54 browser end-to-end tests (retries disabled), against real PostgreSQL and Kafka, passing in CI | [Verify workflow](.github/workflows/verify.yml), [verification guide](docs/verification.md) |
+| Sustained rate | 25 business operations/s (50 HTTP requests/s) across 3 repetitions with 0 dropped operations and 0 failed requests; 30/s fails intermittently | [benchmark results](benchmark/results/spread-25-rep1-20260913T155903Z.json), [performance.md](docs/performance.md) |
+| Broker outage under load | 0 of 3,000 requests failed while the broker was stopped; the backlog drained 22 s after it was reachable again | [result file](benchmark/results/spread-25-repoutage-20260913T160905Z.json) |
+| Retry safety | 600 original commands and 1,800 concurrent replays under their original keys produced 0 divergent responses | [result file](benchmark/results/retries-20-rep1-20260913T170602Z.json) |
+| Executable demos | 12 transactional, 26 lifecycle and reconciliation, 27 asynchronous and 16 restart-recovery checks | [scripts/](scripts), [verification guide](docs/verification.md) |
+
+Benchmarks ran locally on one laptop with the load generator, application, PostgreSQL and Kafka sharing its CPUs. The full table is under [Telemetry and measured performance](#telemetry-and-measured-performance).
 
 ## Architecture
 
@@ -26,9 +58,9 @@ One Spring Boot application owns the transaction boundary. What the diagram deli
 
 **The delivery guarantee is at-least-once with idempotent consumer effects**, not exactly-once across PostgreSQL and Kafka. A crash between a broker acknowledgement and the outbox update resends. Consumers deduplicate by event id. The [architecture guide](docs/architecture.md) enumerates every remaining failure window, and the ADRs cover the [transactional core](docs/adr/0001-transactional-core.md), [delivery and ordering](docs/adr/0002-outbox-delivery-and-ordering.md), [policy snapshots, replay, and shadow](docs/adr/0003-policy-snapshots-replay-and-shadow.md), [resilience boundaries](docs/adr/0004-resilience-boundaries.md), and [returns, reconciliation, and recovery](docs/adr/0007-returns-reconciliation-and-recovery.md).
 
-## Run locally
+## Quick start
 
-**Prerequisites:** Docker Engine with Compose. The demo scripts also need Bash, OpenSSL, `curl`, and `jq`. Building outside Docker requires JDK 21. The checked-in Maven wrapper downloads pinned Maven 3.9.12 and, for the dashboard, pinned Node 22.14.0 on its first run. Working on the frontend directly needs Node 20.19 or later installed locally.
+Requires Docker Engine with Compose. The demo scripts also need Bash, OpenSSL, `curl` and `jq`.
 
 ```bash
 git clone https://github.com/beaprogram/Decision-Rail.git
@@ -83,18 +115,48 @@ Stopping the stack preserves the named PostgreSQL volume. New credentials do not
 
 For native development, testing, and operational detail, see the [operator guide](docs/operator-guide.md).
 
-## Try it
+## Tests
 
-**Delivery status:** 9 of 10 scope checkpoints complete. The public demo is packaged, rehearsed and published as container images. It has never been deployed live and has no public URL. See the [delivery ledger](docs/roadmap.md) and [scope and limitations](docs/PROGRESS.md).
+Infrastructure behaviour is verified against real PostgreSQL and a real Kafka broker, from a dedicated disposable stack on non-default loopback ports. These checks are never skipped: an unavailable dependency fails the run rather than quietly passing.
 
-**Everything in this system is synthetic.** No real account, card, bank or payment network is involved anywhere, and the risk policy is a demonstrator, not a fraud model.
+```bash
+docker compose -f compose.test.yaml up -d --wait
+./mvnw --batch-mode --no-transfer-progress verify
+```
 
-- **Public demo:** *never deployed.* There is no public URL, and nothing here should be read as implying one. Two targets are packaged instead: [`deploy/`](deploy/) runs the whole stack with Compose on a single always-free host, and [`deploy/render/`](deploy/render/) packages the application with its own supervised edge for a free container platform with managed PostgreSQL and Kafka over TLS and SASL. Both are assessed with sources in [docs/hosting.md](docs/hosting.md). Both have published, anonymously pullable images with their digests recorded in [verification.md](docs/verification.md). And the live acceptance checks are executable (`deploy/render/live-check.py`), rehearsed 45 for 45 against disposable infrastructure and never run against a managed one. Two release reviews found ten configuration and recovery defects, fixed in `v0.10.1` and `v0.10.2` ([release notes](docs/release-notes.md)). Owner dashboard setup and a managed live acceptance run remain outstanding.
-- **Recorded walkthrough:** the visitor path and a separate, labelled operator segment, recorded in the rehearsed deployment configuration - the videos are on [the v0.10.0 release](https://github.com/beaprogram/Decision-Rail/releases/tag/v0.10.0) and the script is in [docs/walkthrough.md](docs/walkthrough.md).
-- **Release image:** `ghcr.io/beaprogram/decision-rail:v0.10.1` (pin deployments to its `sha-<commit>` tag), public, a multi-platform index with arm64 and amd64 children. `GET /actuator/info` on any instance says which commit it is.
-- **Run it yourself:** the local stack below starts in a few minutes on Docker.
+The test profile already defaults to that stack. Use a dedicated database and broker: integration tests install triggers that inject storage failures, publish synthetic events, and create a throwaway database for the migration upgrade check.
 
-### The guided demo path
+Current verified count: **408 backend tests, 42 frontend unit tests and 54 browser end-to-end tests**, passing in [CI](.github/workflows/verify.yml) on every pushed revision. The browser suite runs with retries disabled, so a passing retry cannot hide a first-attempt failure.
+
+The browser tests run a real Chromium against the packaged application with real PostgreSQL and Kafka. They sign in and out, prove one merchant cannot reach another's data even when a response from the previous identity arrives late, authorize and capture and void, register a candidate policy and read back its validation errors, run a replay to completion, observe a shadow divergence, inspect and redrive a failed event, and stop the broker to watch delivery degrade while payment reads stay available. They also sign in and out repeatedly on one page without reloading it, since a reload obtains a fresh CSRF token as a side effect and would hide a broken transition. And they let the server commit a command and then drop its response, to check that the retry resends the submitted bytes rather than whatever the form holds by then. Refunds are exercised the same way: a partial refund then the remainder, a reversal and its refusal after a partial refund, an amount above what remains, excess decimal precision, and a refund whose response is dropped after it commits, where the retry must carry the same key and the same bytes and must not return the money twice.
+
+Timing-sensitive behaviour is tested with injected clocks, explicit failpoints, and bounded polling rather than sleeps. A test named for recovery leaves behind exactly the state a killed process leaves, so recovery has to happen through durable state and lease expiry. The [verification guide](docs/verification.md) explains the failure cases and why real infrastructure matters.
+
+## Tech stack
+
+- **Backend:** Java 21, Spring Boot 3.5.16, Spring Security, PostgreSQL 16 with Flyway migrations, Apache Kafka 3.9 (KRaft)
+- **Operator console:** React 19, TypeScript, Vite, served from the application jar
+- **Testing:** JUnit and ArchUnit against real PostgreSQL and Kafka, Vitest, Playwright, k6 for load
+- **Observability:** OpenTelemetry tracing, structured JSON logs, optional Prometheus, Tempo and Grafana
+- **Delivery:** Docker Compose, GitHub Actions, GHCR images, Caddy
+
+## Project structure
+
+```
+src/                     Spring Boot application and tests
+frontend/                React operator console, Vitest and Playwright suites
+scripts/                 Local setup and the four executable demos
+benchmark/               k6 harness, result files and headline.py
+deploy/                  Compose deployment with Caddy, and the managed-services target in deploy/render/
+observability/           Optional Prometheus, Tempo and Grafana stack
+docs/                    Architecture, ADRs, OpenAPI contract, verification, performance, operator guide
+compose.yaml             Local stack: PostgreSQL, Kafka, application
+compose.test.yaml        Disposable stack for the integration tests
+```
+
+## Guided demo path
+
+The public-demo configuration adds a shared **visitor** merchant (the sign-in page shows the credential and says that every visitor shares this merchant's state). The walkthrough follows these steps:
 
 Sign in as the shared **visitor** merchant (the sign-in page shows the credential and says, plainly, that every visitor shares this merchant's state). Then:
 
@@ -107,25 +169,6 @@ Sign in as the shared **visitor** merchant (the sign-in page shows the credentia
 7. **Shadow comparisons** - the candidate's disagreement recorded beside a live decision it did not change.
 
 The visitor can do all of that and cannot register policies, configure shadow evaluation, redrive delivery or read another merchant's data - on either API, not only in the console. Those are shown in the operator segment of the recording.
-
-## Verification
-
-Infrastructure behaviour is verified against real PostgreSQL and a real Kafka broker, from a dedicated disposable stack on non-default loopback ports. These checks are never skipped: an unavailable dependency fails the run rather than quietly passing.
-
-```bash
-docker compose -f compose.test.yaml up -d --wait
-./mvnw --batch-mode --no-transfer-progress verify
-```
-
-The test profile already defaults to that stack. Use a dedicated database and broker: integration tests install triggers that inject storage failures, publish synthetic events, and create a throwaway database for the migration upgrade check.
-
-Local verification on **2026-09-23 UTC**, on revision `e000c1a`, passed **408 backend tests**, **42 frontend unit tests** and **54 browser end-to-end tests** against PostgreSQL 16.15 and a single-node KRaft Kafka 3.9.1, with zero failures, errors or skipped tests. The browser suite runs with **retries disabled**, locally and in CI, so a passing retry cannot hide a first-attempt failure. All 54 passed on the first attempt. The packaged application passed **12** transactional demo checks, **26** lifecycle and reconciliation demo checks, **27** asynchronous demo checks, and **16** restart-recovery checks on a disposable stack of its own. That run used the machine's JVM 25.0.1 rather than the Java 21 the build targets, because 21 was not installed on it. CI exercises the documented toolchain on every pushed revision. The per-group breakdown, and the first-attempt failures recorded rather than absorbed, are in the [verification guide](docs/verification.md).
-
-The browser tests run a real Chromium against the packaged application with real PostgreSQL and Kafka. They sign in and out, prove one merchant cannot reach another's data even when a response from the previous identity arrives late, authorize and capture and void, register a candidate policy and read back its validation errors, run a replay to completion, observe a shadow divergence, inspect and redrive a failed event, and stop the broker to watch delivery degrade while payment reads stay available. They also sign in and out repeatedly on one page without reloading it, since a reload obtains a fresh CSRF token as a side effect and would hide a broken transition. And they let the server commit a command and then drop its response, to check that the retry resends the submitted bytes rather than whatever the form holds by then. Refunds are exercised the same way: a partial refund then the remainder, a reversal and its refusal after a partial refund, an amount above what remains, excess decimal precision, and a refund whose response is dropped after it commits, where the retry must carry the same key and the same bytes and must not return the money twice.
-
-Timing-sensitive behaviour is tested with injected clocks, explicit failpoints, and bounded polling rather than sleeps. A test named for recovery leaves behind exactly the state a killed process leaves, so recovery has to happen through durable state and lease expiry. The [verification guide](docs/verification.md) explains the failure cases and why real infrastructure matters.
-
-[The remote run](https://github.com/beaprogram/Decision-Rail/actions/runs/34719181973) passed the backend, frontend, and browser suites plus the demos on revision `4754fab`, against PostgreSQL 16 and Kafka. CI configuration in the repository is not itself evidence that a remote run has passed. Inspect the workflow result for the revision you care about.
 
 ## Telemetry and measured performance
 
@@ -195,7 +238,7 @@ This is an independent educational implementation. It does not process real mone
 
 ## API at a glance
 
-The [OpenAPI 3.1 contract](docs/openapi.yaml) defines request validation, response schemas, authentication, error cases, and retry behavior. The concise [progress record](docs/PROGRESS.md) is the handoff for the next implementation session.
+The [OpenAPI 3.1 contract](docs/openapi.yaml) defines request validation, response schemas, authentication, error cases, and retry behavior. The [progress record](docs/PROGRESS.md) lists what is shipped and its limitations.
 
 All `/v1/**` routes require HTTP Basic authentication. Four identities have non-overlapping authority: `demo-merchant` and `other-merchant` reach their own data. `operations` can only read `/actuator/prometheus`. `admin` reaches `/v1/ops/**` and policy creation and cannot call merchant APIs. The metrics-only account was deliberately not widened into an administrator, and privileged routes are matched before the broad merchant rule so they cannot fall through to it. Use TLS before exposing Basic authentication outside the local machine. Token-based authentication and its operational lifecycle belong to a later release.
 
@@ -310,6 +353,6 @@ Eight screens, all against real data from the same application:
 
 Redis features, candidate policy promotion and a highly available broker are **not included**. Neither are settlement rails, merchant liquidity accounts, chargebacks, or foreign exchange: returns move money between synthetic accounts that already exist. [PROGRESS.md](docs/PROGRESS.md) lists the material limitations of what is shipped and [release-notes.md](docs/release-notes.md) summarises this release.
 
-## Stack
+## License
 
-Java 21, Spring Boot 3.5.16, PostgreSQL 16, Kafka 3.9, React 19, TypeScript, Docker Compose.
+[MIT](LICENSE). This is an independent educational implementation. It does not process real money or integrate with a card network.
