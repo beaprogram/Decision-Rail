@@ -159,5 +159,5 @@ imitate a local broker-volume reset. This demo has no proven managed-service rec
 `python3 deploy/render/test_entrypoint.py` checks process lifecycle and inert help.
 `CADDY_BINARY=/path/to/caddy-2.11.4 python3 deploy/render/test_edge.py` exercises the real edge config
 against a disposable echo upstream, including trusted/untrusted forwarding and body size. Neither
-contacts the development application. Full application checks use the dedicated test stack described
-in `AGENTS.md`; provider-version/TLS and 512 MiB rehearsals are recorded in `docs/verification.md`.
+contacts the development application. Full application checks use the dedicated test stack in
+`compose.test.yaml`; provider-version/TLS and 512 MiB rehearsals are recorded in `docs/verification.md`.
