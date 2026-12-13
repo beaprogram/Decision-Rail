@@ -6,11 +6,13 @@ A payment lifecycle engine that keeps money correct under retries, outages and p
 [![License: MIT](https://img.shields.io/github/license/beaprogram/Decision-Rail)](LICENSE)
 [![Top language](https://img.shields.io/github/languages/top/beaprogram/Decision-Rail)](https://github.com/beaprogram/Decision-Rail)
 
-## Live demo
+![Visitor walkthrough of the DecisionRail console: signing in with the public visitor credentials, filtering the seeded payments, opening a policy decline with its stored decision and reason contributions, and authorizing a new 42.00 CAD payment](docs/images/walkthrough.gif)
 
-Not deployed. There is no public URL. The public demo is packaged, rehearsed and published as container images; see [Deploying it](#deploying-it) and the [delivery ledger](docs/roadmap.md).
+*The first 25 seconds of the visitor walkthrough, converted from the release video below.*
 
-**Demo video:** the visitor and operator walkthroughs, recorded in the rehearsed deployment configuration, are on [the v0.10.0 release](https://github.com/beaprogram/Decision-Rail/releases/tag/v0.10.0). The script is in [docs/walkthrough.md](docs/walkthrough.md).
+## Demo video
+
+The [visitor walkthrough](https://github.com/beaprogram/Decision-Rail/releases/download/v0.10.0/visitor-walkthrough.webm) (57 s) signs in with the public visitor credentials, inspects stored decisions, authorizes, captures and refunds a payment, runs reconciliation, and opens a policy replay and the shadow comparisons. The [operator walkthrough](https://github.com/beaprogram/Decision-Rail/releases/download/v0.10.0/operator-walkthrough.webm) shows the administrator actions a visitor cannot perform, on an isolated instance with a private identity. The visitor recording ran against the packaged public-demo configuration (Caddy over HTTPS, the release image and Compose file). Both videos are attached to [the v0.10.0 release](https://github.com/beaprogram/Decision-Rail/releases/tag/v0.10.0). The script is in [docs/walkthrough.md](docs/walkthrough.md), and [Deploying it](#deploying-it) covers running the same configuration yourself.
 
 ![Operator console payment detail: an authorized payment with its stored APPROVE decision, policy version, reason contributions and reserved funds](docs/images/payment-detail.png)
 
