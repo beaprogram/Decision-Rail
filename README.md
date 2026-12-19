@@ -128,7 +128,7 @@ docker compose -f compose.test.yaml up -d --wait
 
 The test profile already defaults to that stack. Use a dedicated database and broker: integration tests install triggers that inject storage failures, publish synthetic events, and create a throwaway database for the migration upgrade check.
 
-Current verified count: **408 backend tests, 42 frontend unit tests and 54 browser end-to-end tests**, passing in [CI](.github/workflows/verify.yml) on every pushed revision. The browser suite runs with retries disabled, so a passing retry cannot hide a first-attempt failure.
+Current verified count: **408 backend tests, 42 frontend unit tests and 54 browser end-to-end tests**, run by [CI](.github/workflows/verify.yml) on every push and pull request to `main`. The browser suite runs with retries disabled, so a passing retry cannot hide a first-attempt failure.
 
 The browser tests run a real Chromium against the packaged application with real PostgreSQL and Kafka. They sign in and out, prove one merchant cannot reach another's data even when a response from the previous identity arrives late, authorize and capture and void, register a candidate policy and read back its validation errors, run a replay to completion, observe a shadow divergence, inspect and redrive a failed event, and stop the broker to watch delivery degrade while payment reads stay available. They also sign in and out repeatedly on one page without reloading it, since a reload obtains a fresh CSRF token as a side effect and would hide a broken transition. And they let the server commit a command and then drop its response, to check that the retry resends the submitted bytes rather than whatever the form holds by then. Refunds are exercised the same way: a partial refund then the remainder, a reversal and its refusal after a partial refund, an amount above what remains, excess decimal precision, and a refund whose response is dropped after it commits, where the retry must carry the same key and the same bytes and must not return the money twice.
 
@@ -158,7 +158,7 @@ compose.test.yaml        Disposable stack for the integration tests
 
 ## Guided demo path
 
-The public-demo configuration adds a shared **visitor** merchant (the sign-in page shows the credential and says that every visitor shares this merchant's state). The walkthrough follows these steps:
+The public-demo configuration adds a shared **visitor** merchant. This is the path the demo video follows.
 
 Sign in as the shared **visitor** merchant (the sign-in page shows the credential and says, plainly, that every visitor shares this merchant's state). Then:
 
@@ -214,6 +214,9 @@ All runs were local, on one macOS 26.6.2 arm64 machine with 10 CPUs. The k6 load
 
 ## What is implemented
 
+<details>
+<summary>Every capability and its concrete behavior</summary>
+
 | Capability | Concrete behavior |
 | --- | --- |
 | Payment lifecycle | Authorize synthetic funds, capture an authorization, or void it and release its hold. |
@@ -238,7 +241,12 @@ All runs were local, on one macOS 26.6.2 arm64 machine with 10 CPUs. The k6 load
 
 This is an independent educational implementation. It does not process real money or integrate with a card network. Its synthetic policy is a demonstrator, not a trained fraud model or a compliance screen.
 
+</details>
+
 ## API at a glance
+
+<details>
+<summary>Authentication, endpoints and example requests</summary>
 
 The [OpenAPI 3.1 contract](docs/openapi.yaml) defines request validation, response schemas, authentication, error cases, and retry behavior. The [progress record](docs/PROGRESS.md) lists what is shipped and its limitations.
 
@@ -302,7 +310,12 @@ curl -u "demo-merchant:$MERCHANT_DEMO_PASSWORD" \
 
 A refund leaves the payment `CAPTURED`. The capture happened and its journal is sealed evidence of it. What records the money coming back is the returned total and a new compensating journal, not a changed status. `./scripts/lifecycle-demo.sh` walks the whole path in 26 checks.
 
+</details>
+
 ## Decision semantics
+
+<details>
+<summary>Scoring rules and how candidate policies are compared</summary>
 
 The active `demo-v1` policy is deliberately transparent:
 
@@ -325,7 +338,12 @@ If matched contributions sum above 100 the score is capped at 100, the cap is re
 
 Comparisons use the **stored risk decision**, never the payment's lifecycle status. A payment declined for insufficient funds recorded `APPROVE` and is compared as `APPROVE`. Reports state their divergence denominator, label how timings were measured, and record that no labelled outcome data exists, so no precision, recall, or false-positive rate is reported anywhere.
 
+</details>
+
 ## Operator console
+
+<details>
+<summary>What each of the console screens does</summary>
 
 Eight screens, all against real data from the same application:
 
@@ -338,6 +356,8 @@ Eight screens, all against real data from the same application:
 - **Policy versions.** Immutable versions with their rules, order, conditions, contributions, flags, and terminal behaviour. Administrators register candidates through a validated editor that surfaces the server's field paths.
 - **Policy replay and shadow.** Compare a candidate against real history or alongside live authorizations, with baseline and candidate explanations side by side and the divergence denominator stated.
 - **Event delivery.** Liveness, readiness, and asynchronous capability as three distinct signals, plus backlog counts, stalled payment streams, and a redrive control that requires an explicit selection.
+
+</details>
 
 ## Deploying it
 
