@@ -52,6 +52,7 @@ services:
 
   backend:
     build: .
+    image: ${RECOVERY_IMAGE:-decisionrail:recovery}
     environment:
       JDBC_URL: jdbc:postgresql://database:5432/decisionrail_recovery
       JDBC_USERNAME: decisionrail
