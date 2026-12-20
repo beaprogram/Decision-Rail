@@ -28,11 +28,12 @@ It takes no arguments; everything is configured through the environment.
 
 THIS SCRIPT BUILDS AND DESTROYS ITS OWN DOCKER COMPOSE STACK (compose.recovery.yaml) - a database, a
 broker and an application container on their own ports - and kills the application inside it. It
-touches nothing else, but it does build an image and start containers.
+touches nothing else, but it does build an image (unless RECOVERY_IMAGE names one) and start containers.
 
 Environment:
   RECOVERY_COMPOSE_FILE  Compose file to use       (default <project>/compose.recovery.yaml)
   RECOVERY_APP_PORT      host port for the app     (default 8084)
+  RECOVERY_IMAGE         existing application image to run instead of building one from this tree
   RECOVERY_STARTUP_BUDGET, RECOVERY_DELIVERY_BUDGET  seconds to wait (default 180 each)
 
 Example:
@@ -123,7 +124,13 @@ printf 'DecisionRail restart-recovery demonstration on disposable infrastructure
 # ---------------------------------------------------------------------------
 step 'Bring up an isolated stack'
 compose down --volumes --remove-orphans >/dev/null 2>&1 || true
-compose up --detach --build --wait --wait-timeout 300 >/dev/null
+if [[ -n "${RECOVERY_IMAGE:-}" ]]; then
+  docker image inspect "$RECOVERY_IMAGE" >/dev/null 2>&1 || fail "RECOVERY_IMAGE $RECOVERY_IMAGE does not exist locally"
+  image_source=--no-build
+else
+  image_source=--build
+fi
+compose up --detach "$image_source" --wait --wait-timeout 300 >/dev/null
 wait_for_api
 pass 'database, broker and application are up'
 

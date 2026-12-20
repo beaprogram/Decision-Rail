@@ -52,8 +52,15 @@ jobs:
         run: docker compose -f compose.test.yaml up -d --wait --wait-timeout 240
       - name: Compile, test, and package
         run: ./mvnw --batch-mode --no-transfer-progress verify
+      # The step above has just resolved every artifact this build needs. Without the seed, the image
+      # build would download all of them from Maven Central a second time, from a runner address that
+      # many other jobs share, and Central answers that with HTTP 429. --offline makes an incomplete
+      # seed fail here every time rather than fall back to the network and fail now and then.
       - name: Build application container
-        run: docker build --tag decisionrail:ci .
+        run: |
+          docker build --tag decisionrail:ci \
+            --build-context "maven-seed=$HOME/.m2/repository" \
+            --build-arg MAVEN_ARGS=--offline .
       - name: Run application container and the operator demos
         shell: bash
         run: |
@@ -86,10 +93,12 @@ jobs:
       # replays a candidate policy, and stops the broker to see delivery degrade.
       # A real process boundary on its own disposable stack: a refund commits with the broker stopped,
       # the application is killed, a new process starts while the broker's name still does not resolve,
-      # serves payments, and delivers the pending event in order once the broker returns. It builds and
-      # destroys its own database, broker and application container, so it shares nothing with the steps
-      # around it.
+      # serves payments, and delivers the pending event in order once the broker returns. It creates and
+      # destroys its own database, broker and application container, so it shares nothing running with the
+      # steps around it. It does reuse the image built above, so the demo tests the same artifact.
       - name: Demonstrate restart recovery with an unavailable broker
+        env:
+          RECOVERY_IMAGE: decisionrail:ci
         run: ./scripts/recovery-demo.sh
 
       - name: Install browser

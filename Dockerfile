@@ -1,6 +1,27 @@
-FROM maven:3.9-eclipse-temurin-21 AS build
+# An empty stand-in for an already populated Maven repository. A build that has one, such as CI after
+# `./mvnw verify`, replaces this stage with `--build-context maven-seed=$HOME/.m2/repository`, and the
+# image is then built from exactly the artifacts the tests ran against, without asking Maven Central
+# again. Every other build leaves it empty and downloads as usual.
+FROM scratch AS maven-seed
+
+# The jar is the same on every architecture, so a multi-platform release builds it once, natively.
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS build
+# CI passes --offline, which turns "the seed is complete" from a hope into a check.
+ARG MAVEN_ARGS=""
+# Outside /root/.m2, which the Maven image declares as a volume, so the layers below keep it.
+ENV MAVEN_OPTS="-Dmaven.repo.local=/maven-repository"
 WORKDIR /workspace
+COPY .mvn/maven.config ./.mvn/
 COPY pom.xml ./
+# Dependencies and plugins, in a layer that only a change to the two files above invalidates. This runs
+# the real lifecycle over an empty project instead of dependency:go-offline, which also fetches plugins
+# this build never uses and misses some that it does.
+RUN --mount=type=bind,from=maven-seed,target=/maven-seed \
+    mkdir -p /maven-repository \
+    && cp -R /maven-seed/. /maven-repository/ \
+    && mvn --batch-mode --no-transfer-progress -DskipTests -Dskip.frontend=true \
+        -Dspring-boot.repackage.skip=true package \
+    && rm -rf target
 # The dashboard is part of the application, so its source and lockfile are part of the build context.
 # node_modules is excluded by .dockerignore: the build installs from the lockfile instead, so the
 # image never depends on a host machine's installed packages.
