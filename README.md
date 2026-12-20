@@ -30,7 +30,7 @@ The [visitor walkthrough](https://github.com/beaprogram/Decision-Rail/releases/d
 
 | Result | Measured | Source |
 | --- | --- | --- |
-| Automated tests | 408 backend tests, 42 frontend unit tests and 54 browser end-to-end tests (retries disabled), against real PostgreSQL and Kafka, passing in CI | [Verify workflow](.github/workflows/verify.yml), [verification guide](docs/verification.md) |
+| Automated tests | 409 backend tests, 42 frontend unit tests and 54 browser end-to-end tests (retries disabled), against real PostgreSQL and Kafka, passing in CI | [Verify workflow](.github/workflows/verify.yml), [verification guide](docs/verification.md) |
 | Sustained rate | 25 business operations/s (50 HTTP requests/s) across 3 repetitions with 0 dropped operations and 0 failed requests; 30/s fails intermittently | [benchmark results](benchmark/results/spread-25-rep1-20260913T155903Z.json), [performance.md](docs/performance.md) |
 | Broker outage under load | 0 of 3,000 requests failed while the broker was stopped; the backlog drained 22 s after it was reachable again | [result file](benchmark/results/spread-25-repoutage-20260913T160905Z.json) |
 | Retry safety | 600 original commands and 1,800 concurrent replays under their original keys produced 0 divergent responses | [result file](benchmark/results/retries-20-rep1-20260913T170602Z.json) |
@@ -128,7 +128,7 @@ docker compose -f compose.test.yaml up -d --wait
 
 The test profile already defaults to that stack. Use a dedicated database and broker: integration tests install triggers that inject storage failures, publish synthetic events, and create a throwaway database for the migration upgrade check.
 
-Current verified count: **408 backend tests, 42 frontend unit tests and 54 browser end-to-end tests**, run by [CI](.github/workflows/verify.yml) on every push and pull request to `main`. The browser suite runs with retries disabled, so a passing retry cannot hide a first-attempt failure.
+Current verified count: **409 backend tests, 42 frontend unit tests and 54 browser end-to-end tests**, run by [CI](.github/workflows/verify.yml) on every push and pull request to `main`. The browser suite runs with retries disabled, so a passing retry cannot hide a first-attempt failure.
 
 The browser tests run a real Chromium against the packaged application with real PostgreSQL and Kafka. They sign in and out, prove one merchant cannot reach another's data even when a response from the previous identity arrives late, authorize and capture and void, register a candidate policy and read back its validation errors, run a replay to completion, observe a shadow divergence, inspect and redrive a failed event, and stop the broker to watch delivery degrade while payment reads stay available. They also sign in and out repeatedly on one page without reloading it, since a reload obtains a fresh CSRF token as a side effect and would hide a broken transition. And they let the server commit a command and then drop its response, to check that the retry resends the submitted bytes rather than whatever the form holds by then. Refunds are exercised the same way: a partial refund then the remainder, a reversal and its refusal after a partial refund, an amount above what remains, excess decimal precision, and a refund whose response is dropped after it commits, where the retry must carry the same key and the same bytes and must not return the money twice.
 
