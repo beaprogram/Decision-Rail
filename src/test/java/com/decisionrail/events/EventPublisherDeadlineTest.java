@@ -122,6 +122,28 @@ class EventPublisherDeadlineTest {
                 .hasMessageContaining("before sending");
     }
 
+    @Test
+    void anUnexpectedErrorDuringTheProbeReleasesItSoDeliveryCanRecover() {
+        CompletableFuture<SendResult<String, String>> down = new CompletableFuture<>();
+        down.completeExceptionally(new org.apache.kafka.common.errors.NotLeaderOrFollowerException("no leader"));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            assertThatThrownBy(() -> publisherReturning(down).publish(event())).isInstanceOf(BrokerSendException.class);
+        }
+        assertThat(breaker.state()).isEqualTo(CircuitBreaker.State.OPEN);
+        clock.advance(Duration.ofSeconds(11));
+
+        // A cancelled send surfaces as an unchecked exception that is not a BrokerSendException.
+        CompletableFuture<SendResult<String, String>> cancelled = new CompletableFuture<>();
+        cancelled.cancel(true);
+        assertThatThrownBy(() -> publisherReturning(cancelled).publish(event()))
+                .isInstanceOf(java.util.concurrent.CancellationException.class);
+        assertThat(breaker.state()).as("a failed probe opens the breaker again").isEqualTo(CircuitBreaker.State.OPEN);
+
+        clock.advance(Duration.ofSeconds(11));
+        publisherReturning(CompletableFuture.completedFuture(resultWithOffset(7L))).publish(event());
+        assertThat(breaker.state()).isEqualTo(CircuitBreaker.State.CLOSED);
+    }
+
     // ----- helpers -----
 
     private EventPublisher publisherReturning(CompletableFuture<SendResult<String, String>> future) {

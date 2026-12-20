@@ -71,6 +71,13 @@ public class EventPublisher {
             }
             metrics.counter("decisionrail.outbox.publish.failures", "retryable", Boolean.toString(failure.retryable())).increment();
             throw failure;
+        } catch (RuntimeException unexpected) {
+            // The breaker admitted this call, so it must hear how the call ended, whatever ended it. A
+            // half-open breaker admits one probe at a time: leaving here without an outcome would keep
+            // that slot taken, and every later send would be refused until the process restarted.
+            breaker.recordFailure();
+            metrics.counter("decisionrail.outbox.publish.failures", "retryable", "true").increment();
+            throw unexpected;
         }
     }
 
