@@ -36,7 +36,7 @@ the host.
 2. **A hostname** - a subdomain at <https://www.duckdns.org> (sign in with GitHub), e.g.
    `decisionrail.duckdns.org`. Note the token.
 3. **The instance** - Compute › Create instance: image Ubuntu 24.04, shape `VM.Standard.A1.Flex`
-   with 2 OCPU / 12 GB (1 / 6 also works), a public IPv4 address, and under *Advanced options ›
+   with 1 OCPU / 6 GB (see [why](../docs/hosting.md#recheck-2026-12-26)), a public IPv4 address, and under *Advanced options ›
    Management › cloud-init script* the contents of [cloud-init.yaml](cloud-init.yaml) with
    `DEPLOY_REVISION` replaced by the commit being deployed. If creation fails with "out of host
    capacity", retry later or pick another availability domain; it costs nothing either way.
