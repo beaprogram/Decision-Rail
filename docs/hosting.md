@@ -6,6 +6,11 @@ than it might seem to, because this is not a static site: it is a Java applicati
 Kafka broker, all of which have to be running for the demo to be the real system rather than a
 picture of it.
 
+> **Rechecked 2026-12-26.** The choice below still stands, and it is now the only one that is free. Aiven
+> [retires free Kafka on January 16, 2027](https://aiven.io/docs/products/kafka/free-tier/kafka-free-tier)
+> and deletes the data of remaining free services, so the managed target in `deploy/render/` has no free
+> broker after that date. See [the recheck](#recheck-2026-12-26).
+
 ## What has to run
 
 | Component | Memory it actually needs | Storage | Notes |
@@ -59,6 +64,42 @@ What it costs to accept:
 - **It is a shared sandbox.** Every visitor is the same synthetic merchant. That is disclosed on the
   sign-in page rather than papered over with per-visitor isolation the budget does not buy.
 
+## Recheck, 2026-12-26
+
+| Option | Memory | PostgreSQL | Kafka | Zero cost enforced | Result |
+| --- | --- | --- | --- | --- | --- |
+| Oracle A1, 1 OCPU / 6 GB | Fits: the four container limits add up to 3.4 GB | On the instance | On the instance | Yes, while the account is not upgraded. A card is needed to sign up | **Use this one** |
+| Render with Aiven PostgreSQL and Kafka | Fits: 252 MiB peak of 512 MiB in the local rehearsal | Free plan, powers off when idle | **Free plan ends January 16, 2027** | Yes until then | Do not start |
+| Render and Aiven PostgreSQL, Confluent Cloud Basic | Same | Same | The first compute unit is free, traffic and storage are billed | No, usage is billed | Not zero |
+| Render and Aiven PostgreSQL, Redpanda Serverless | Same | Same | Trial credits, then paid | No | Not zero |
+| Render, with a small broker in the same container | Too little left of 512 MiB, at 0.1 CPU | Same | Its log is lost at every restart | Yes | Rejected, see below |
+| Render and Aiven PostgreSQL, no broker | Fits | Same | None | Yes | Payments work, but projections, shadow evaluation and receipts never run |
+
+**Why not a broker on a disk that disappears.** The outbox marks an event PUBLISHED once the broker
+acknowledges it and never sends it again. If the broker then loses its log before a consumer has read the
+event, the effect is lost while the payment stands. A sleeping free instance would do that every day. It is
+the same reason `restore.sh` checks consumer receipts before it resets a broker.
+
+**Why 1 OCPU / 6 GB and not 2 / 12.** Oracle may reclaim an A1 instance when CPU, network *and* memory all
+stay [below 20% for seven days](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm).
+The stack uses about 2.5 to 3 GB. That is 42 to 50% of 6 GB, well clear of the rule, but only 21 to 25% of
+12 GB. The figures are estimates from the table above and have to be measured on the host.
+
+### Checks after the first deployment
+
+Nothing here has been run on a public host yet.
+
+1. `deploy/bin/status.sh`: readiness `UP`, async delivery healthy, and the revision equals the pinned commit.
+2. `free -m` and `docker stats --no-stream` after an hour: memory stays above 1.5 GB used (25% of 6 GB) and
+   no container is close to its limit.
+3. As the visitor: authorize, capture and refund, then confirm that reconciliation is clean and that both
+   consumer groups wrote a receipt.
+4. `docker stop` the broker, make a payment, start the broker. The payment succeeds, readiness stays `UP`, and
+   the event is delivered once afterwards.
+5. Reboot the instance. The stack returns by itself, payments are still there, and nothing is applied twice.
+6. `deploy/bin/backup.sh`, copy the dump off the host, and rehearse `restore.sh` before sharing the link.
+7. From a second network: only ports 80 and 443 answer, and `/actuator/prometheus` is 404.
+
 ## What is and is not done here
 
 Everything under `deploy/` was built and rehearsed on this machine in the production shape - the same
@@ -70,8 +111,8 @@ creating that account and the DNS name are owner actions:
    and a payment card for identity verification; the card is not charged unless the account is
    upgraded, which this deployment never requires. Do not upgrade it.
 2. **Create a DuckDNS subdomain** at duckdns.org, signed in with GitHub, and keep its token.
-3. **Create the instance** - shape `VM.Standard.A1.Flex`, 2 OCPU / 12 GB (or 1 OCPU / 6 GB, which is
-   enough and keeps utilisation above the reclamation threshold more easily), Ubuntu 24.04 - pasting
+3. **Create the instance** - shape `VM.Standard.A1.Flex`, 1 OCPU / 6 GB (enough for the stack, and
+   it keeps memory use above the reclamation threshold), Ubuntu 24.04 - pasting
    `deploy/cloud-init.yaml` with `DEPLOY_REVISION` replaced, and add ingress rules for TCP 80 and 443
    to the VCN's default security list.
 4. Sign in over SSH once and run the three commands in `deploy/README.md`.
