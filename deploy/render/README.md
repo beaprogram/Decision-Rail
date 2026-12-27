@@ -1,5 +1,9 @@
 # Render Free with Aiven Free
 
+> **Do not start a new deployment here.** Aiven retires its free Kafka plan on January 16, 2027 and deletes
+> the remaining free services. Without it this target has no free broker. Use the Oracle target in
+> [`deploy/README.md`](../README.md). See [the recheck](../../docs/hosting.md#recheck-2026-12-26).
+
 This is an additional deployment target for a synthetic portfolio demo. The Oracle/Compose release
 and its backup/restore scripts remain separate. This target is not a live deployment and must pass
 the live checks below before it is described as ready.
