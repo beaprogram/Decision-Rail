@@ -4,7 +4,7 @@
   "name": "DecisionRail demo",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
   },
   "hostRequirements": { "cpus": 4, "memory": "16gb" },
   // Only the console. PostgreSQL and Kafka stay on the codespace's own loopback interface.

@@ -53,10 +53,15 @@ case "${1:-}" in
 esac
 
 deadline=$((SECONDS + time_limit))
+docker_deadline=$((SECONDS + 60))
 
 # After a restart, the Docker daemon can still be starting.
 until docker info >/dev/null 2>&1; do
-  (( SECONDS < deadline )) || { printf 'Docker did not start within %s seconds.\n' "$time_limit" >&2; exit 1; }
+  if (( SECONDS >= docker_deadline )); then
+    printf '\nDocker did not start. Its log:\n\n' >&2
+    tail -n 40 /tmp/dockerd.log >&2 || true
+    exit 1
+  fi
   sleep 1
 done
 
