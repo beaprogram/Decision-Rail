@@ -6,6 +6,10 @@ A payment lifecycle engine that keeps money correct under retries, outages and p
 [![License: MIT](https://img.shields.io/github/license/beaprogram/Decision-Rail)](LICENSE)
 [![Top language](https://img.shields.io/github/languages/top/beaprogram/Decision-Rail)](https://github.com/beaprogram/Decision-Rail)
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/beaprogram/Decision-Rail?quickstart=1)
+
+Try the real console in your browser, with PostgreSQL and Kafka running. [What to expect](#in-the-browser), or watch the [demo video](#demo-video), which needs no account.
+
 ![Visitor walkthrough of the DecisionRail console: signing in with the public visitor credentials, filtering the seeded payments, opening a policy decline with its stored decision and reason contributions, and authorizing a new 42.00 CAD payment](docs/images/walkthrough.gif)
 
 *The first 25 seconds of the visitor walkthrough, converted from the release video below.*
@@ -61,6 +65,21 @@ One Spring Boot application owns the transaction boundary. What the diagram deli
 **The delivery guarantee is at-least-once with idempotent consumer effects**, not exactly-once across PostgreSQL and Kafka. A crash between a broker acknowledgement and the outbox update resends. Consumers deduplicate by event id. The [architecture guide](docs/architecture.md) enumerates every remaining failure window, and the ADRs cover the [transactional core](docs/adr/0001-transactional-core.md), [delivery and ordering](docs/adr/0002-outbox-delivery-and-ordering.md), [policy snapshots, replay, and shadow](docs/adr/0003-policy-snapshots-replay-and-shadow.md), [resilience boundaries](docs/adr/0004-resilience-boundaries.md), and [returns, reconciliation, and recovery](docs/adr/0007-returns-reconciliation-and-recovery.md).
 
 ## Quick start
+
+### In the browser
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/beaprogram/Decision-Rail?quickstart=1)
+
+Nothing to install. GitHub starts a private machine for you with the released application, PostgreSQL and Kafka. You need a GitHub account, and the time counts against your own free Codespaces allowance.
+
+1. Create the codespace. The console was ready 2 min 22 s after creation in one measured run on December 28, 2026.
+2. When the editor asks whether you trust the authors of the files, accept. The terminal needs it. It then prints the console link, the username and the command that shows the password, which was generated for your codespace only.
+3. Take the [three-minute tour](.devcontainer/TOUR.md): sign in, authorize a payment and read its stored decision, capture it, then run `./scripts/async-demo.sh` to stop Kafka and watch delivery recover.
+4. Delete the codespace at [github.com/codespaces](https://github.com/codespaces) when you finish. A stopped one keeps its data but still uses your storage allowance.
+
+It runs the [v0.10.2 release image](.devcontainer/compose.codespaces.yaml), which can be older than `main`.
+
+### On your machine
 
 Requires Docker Engine with Compose. The demo scripts also need Bash, OpenSSL, `curl` and `jq`.
 

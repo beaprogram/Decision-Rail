@@ -1,5 +1,6 @@
 # DecisionRail in three minutes
 
+If the editor asks whether you trust the authors of the files, accept. The terminal needs it.
 The terminal prints the console link, the username and the command that shows the password.
 If it does not, run `bash .devcontainer/start.sh`.
 
