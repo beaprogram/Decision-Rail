@@ -1,0 +1,10 @@
+# Used with compose.yaml, never alone: docker compose -f compose.yaml -f .devcontainer/compose.codespaces.yaml
+services:
+  backend:
+    # Release v0.10.2, built by .github/workflows/release.yml. Pulling it avoids a Maven build.
+    # GET /actuator/info reports the same commit. Change this tag when a new release is published.
+    image: ghcr.io/beaprogram/decision-rail:sha-a4d94d6aa8cb69a0935111d7791580750d5dd435
+    build: !reset null
+    environment:
+      # A codespace serves the console over HTTPS, so the session and CSRF cookies are marked Secure.
+      SESSION_COOKIE_SECURE: "true"
