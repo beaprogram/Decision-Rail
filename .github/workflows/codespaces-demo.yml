@@ -1,0 +1,46 @@
+name: Codespaces demo
+# Builds the dev container and starts the demo the way a codespace does.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - .devcontainer/**
+      - .github/workflows/codespaces-demo.yml
+      - compose.yaml
+      - scripts/**
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codespaces-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEVCONTAINER: npx --yes @devcontainers/cli@0.93.0
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check the start script
+        run: shellcheck .devcontainer/start.sh
+      # Runs postStartCommand, which fails unless the application becomes healthy.
+      - name: Create the dev container and start the demo
+        run: $DEVCONTAINER up --workspace-folder .
+      - name: Check the running release, cookies and port bindings
+        run: $DEVCONTAINER exec --workspace-folder . bash .devcontainer/check.sh
+      - name: Run the operator demos
+        run: |
+          $DEVCONTAINER exec --workspace-folder . ./scripts/demo.sh
+          $DEVCONTAINER exec --workspace-folder . ./scripts/async-demo.sh
+      - name: Start again and keep the credentials and data
+        run: $DEVCONTAINER exec --workspace-folder . bash .devcontainer/check.sh --restart
+      - name: Show container logs on failure
+        if: failure()
+        run: $DEVCONTAINER exec --workspace-folder . docker compose -f compose.yaml -f .devcontainer/compose.codespaces.yaml logs --tail 100 || true

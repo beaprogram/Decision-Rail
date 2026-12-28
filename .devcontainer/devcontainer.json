@@ -1,0 +1,22 @@
+// The Codespaces demo: the released application with a real PostgreSQL and Kafka, for a reviewer who
+// does not want to install anything. It is not the development setup; see docs/operator-guide.md.
+{
+  "name": "DecisionRail demo",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
+  },
+  "hostRequirements": { "cpus": 4, "memory": "16gb" },
+  // Only the console. PostgreSQL and Kafka stay on the codespace's own loopback interface.
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "DecisionRail console", "onAutoForward": "silent" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  // Runs on creation and on every restart, so it has to be safe to repeat.
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "postAttachCommand": "bash .devcontainer/start.sh --info",
+  "customizations": {
+    "codespaces": { "openFiles": [".devcontainer/TOUR.md"] }
+  }
+}
